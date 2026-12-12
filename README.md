@@ -1,81 +1,28 @@
-# AI Agent Platform
+# Claims quality pipeline · LangGraph and MCP
 
-Production-grade AI Agent Platform with MCP Server, LangGraph Agent, and Data Pipeline for Healthcare Claims processing.
+Try a local workflow that checks synthetic claims, routes errors for review and reconciles billed totals by payer. No API key, external database, or network connection is required after installation.
 
-## Architecture
+## Run locally
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                    AI Agent Platform                     │
-├──────────────┬──────────────────┬───────────────────────┤
-│  MCP Server  │  LangGraph Agent │    Data Pipeline      │
-│              │                  │                       │
-│ • validate   │ • intake         │ • Bronze (raw)        │
-│ • eligibility│ • eligibility    │ • Silver (validated)  │
-│ • lookup_cpt │ • validation     │ • Gold (analytics)    │
-│ • flag_anomaly│ • decision      │ • Quality checks      │
-│ • appeal     │ • appeal         │ • Lineage tracking    │
-├──────────────┴──────────────────┴───────────────────────┤
-│              PostgreSQL + pgvector                      │
-└─────────────────────────────────────────────────────────┘
+Use Python 3.11+ in a fresh virtual environment from the repository root.
+
+```sh
+python -m pip install -e ".[dev]"
+python -m data_pipeline.claims
+python -m langgraph_agent.graph
+python -m pytest -q
 ```
 
-## Quick Start
+The [sample CSV](seed_data/sample_claims.csv) contains 215 records. **191 pass** the field checks and **24 require review**. A row can have multiple issues. Only passing rows contribute to the totals. Amounts are summed with decimal arithmetic.
 
-```bash
-# 1. Clone and configure
-git clone https://github.com/lavankumargajula9/ai-agent-platform.git
-cd ai-agent-platform
-cp .env.example .env
-# Edit .env with your ANTHROPIC_API_KEY
+| Component | Responsibility |
+| --- | --- |
+| [Pipeline](data_pipeline/claims.py) | Check required fields, code formats, dates and amounts. Quarantine every occurrence of duplicate IDs during batch aggregation. |
+| [Graph](langgraph_agent/graph.py) | Route a single row to ready or review with field-level reasons. |
+| [MCP server](mcp_server/server.py) | Expose two read-only tools backed by the bundled fixture. |
 
-# 2. Start PostgreSQL
-docker-compose up -d
+To connect a stdio MCP client, use the installed environment's Python executable with arguments `-m mcp_server.server`. Call `quality_report` with no arguments or `review_claim` with `{"claim_id":"CLM00215"}`. The latter returns multiple issues. Tests exercise a real in-memory MCP client session.
 
-# 3. Install dependencies
-pip install -e ".[dev]"
+## Scope
 
-# 4. Run the MCP server
-python -m mcp_server.server
-
-# 5. Run evaluations
-python -m evals.run_evals
-```
-
-## Tech Stack
-
-- **Python 3.11+** with Pydantic v2 and type hints throughout
-- **MCP SDK** for Model Context Protocol server
-- **LangGraph** for agentic workflow orchestration
-- **PostgreSQL 16** with pgvector for structured + vector storage
-- **Airflow** for data pipeline orchestration
-- **FastAPI** for REST API
-- **Docker Compose** for local development
-- **GitHub Actions** for CI/CD and automated eval runs
-
-## Project Structure
-
-```
-ai-agent-platform/
-├── mcp_server/          # Layer 1: MCP Server with 5 healthcare tools
-├── langgraph_agent/     # Layer 2: Multi-step claims processing agent
-├── evals/               # Evaluation suite (55+ test cases)
-├── data_pipeline/       # Layer 3: Medallion architecture ETL
-├── api/                 # FastAPI REST endpoints
-├── database/            # Schema definitions
-├── seed_data/           # Sample claims data
-├── config/              # Application configuration
-├── deploy/              # Docker and AWS deployment
-└── .github/workflows/   # CI/CD pipelines
-```
-
-## Design Decisions
-
-- **Why MCP?** Model Context Protocol is becoming the standard for agent-tool integration. Building a production MCP server demonstrates hands-on extensibility.
-- **Why LangGraph?** Stateful, multi-step agent workflows with explicit control flow, memory, and guardrails — production-grade, not a toy chain.
-- **Why Medallion Architecture?** Bronze → Silver → Gold is the industry standard for data quality at scale. Each layer adds validation, normalization, and governance.
-- **Why Healthcare Claims?** X12 EDI (270/271, 278, 837) is a complex, regulated domain that demonstrates precision, compliance awareness, and real-world data handling.
-
-## License
-
-MIT
+This is a deterministic data quality demo. It makes no payment, eligibility or clinical decisions. Use synthetic data only. The optional PostgreSQL schema and Compose configuration are independent design resources. The demo reads the CSV directly.
