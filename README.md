@@ -2,6 +2,19 @@
 
 Try a local workflow that checks synthetic claims, routes errors for review and reconciles billed totals by payer. No API key, external database, or network connection is required after installation.
 
+## Two ways to inspect the same data
+
+```mermaid
+flowchart TD
+  A[Sample CSV] --> B[Field validation]
+  B --> C[Batch duplicate check]
+  C --> D[Totals and exceptions]
+  B --> E[Single claim routing]
+  E --> F[Ready or review]
+  D --> G[Read-only MCP tools]
+  F --> G
+```
+
 ## Run locally
 
 Use Python 3.11+ in a fresh virtual environment from the repository root.

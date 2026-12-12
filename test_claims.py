@@ -53,3 +53,10 @@ def test_mcp_session():
             assert "review" in result.content[0].text
 
     anyio.run(session)
+
+
+def test_short_or_extra_csv_fields_are_flagged():
+    row = sample()[0]
+    assert "missing billed_amount" in validate({**row, "billed_amount": None})
+    assert "unexpected fields" in validate({**row, None: ["surplus"]})
+    assert summarize([{**row, "billed_amount": None}])["review"] == 1

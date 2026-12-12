@@ -20,7 +20,10 @@ REQUIRED = (
 
 
 def validate(row):
-    issues = [f"missing {key}" for key in REQUIRED if not row.get(key, "").strip()]
+    # DictReader returns None for fields missing at the end of a short row.
+    issues = [f"missing {key}" for key in REQUIRED if not (row.get(key) or "").strip()]
+    if None in row:
+        issues.append("unexpected fields")
     for key, length in (("provider_npi", 10), ("cpt_code", 5)):
         value = row.get(key, "")
         if value and (
